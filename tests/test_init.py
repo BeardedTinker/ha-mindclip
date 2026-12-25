@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 from homeassistant.components.lovelace.const import LOVELACE_DATA
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.mindclip.api import (
     DeviceStatus,

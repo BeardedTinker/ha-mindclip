@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 from homeassistant.components.calendar.const import CalendarEntityFeature
 from homeassistant.config_entries import SOURCE_REAUTH, SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.mindclip.api import (
     DeviceStatus,
