@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 from homeassistant.components.todo import TodoItemStatus
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.mindclip import MindClipRuntimeData
 from custom_components.mindclip.api import RecordingSummary
@@ -92,11 +92,11 @@ def test_sensor_values_and_device_registry_metadata(hass) -> None:
         2026, 9, 10, tzinfo=UTC
     )
     assert sensors["latest_transcription_status"].native_value == "successful"
-    assert sensors["open_todo_count"].device_info["identifiers"] == {
-        (DOMAIN, DEVICE_ID)
-    }
-    assert sensors["open_todo_count"].device_info["manufacturer"] == "SwitchBot"
-    assert sensors["open_todo_count"].device_info["model"] == "AI MindClip"
+    device_info = sensors["open_todo_count"].device_info
+    assert device_info is not None
+    assert device_info.identifiers == {(DOMAIN, DEVICE_ID)}
+    assert device_info.manufacturer == "SwitchBot"
+    assert device_info.model == "AI MindClip"
 
 
 def test_summary_and_charging_entities_are_privacy_limited(hass) -> None:
