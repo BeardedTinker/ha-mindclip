@@ -1,4 +1,4 @@
 homeassistant==2026.12.3
 # The plugin's shared fixtures patch Bluetooth helpers on every test run.
 pytest-homeassistant[bluetooth]==2026.12.3
-ruff==0.17.6
+ruff==0.17.8
