@@ -86,7 +86,7 @@ class MindClipDevice:
 class DeviceStatus:
     """MindClip device status."""
 
-    battery: int
+    battery: int | None
     charging: bool
     recording: bool
     uploading: bool
@@ -343,9 +343,14 @@ class MindClipApi:
             raise MindClipSchemaError("SwitchBot returned a different device")
         if body.get("deviceType") != "AI MindClip":
             raise MindClipSchemaError("Configured device is not an AI MindClip")
-        battery = _require_integer(body.get("battery"), "battery level")
-        if not 0 <= battery <= 100:
-            raise MindClipSchemaError("SwitchBot returned an invalid battery level")
+        # Battery telemetry is optional; it must not invalidate the other flags.
+        battery = body.get("battery")
+        if (
+            not isinstance(battery, int)
+            or isinstance(battery, bool)
+            or not 0 <= battery <= 100
+        ):
+            battery = None
         charging = _parse_binary_status(body.get("chargingStatus"), "charge state")
         recording = _parse_binary_status(body.get("recordingStatus"), "recording state")
         uploading = _parse_binary_status(body.get("uploadStatus"), "upload state")
