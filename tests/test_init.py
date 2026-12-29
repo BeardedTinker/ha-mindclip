@@ -57,7 +57,7 @@ async def test_setup_and_unload_entry(hass) -> None:
         patch(
             "custom_components.mindclip.api.MindClipApi.async_get_open_todo_count",
             AsyncMock(return_value=OpenTodoCount(count=3, truncated=False)),
-        ),
+        ) as todo_mock,
         patch(
             "custom_components.mindclip.api.MindClipApi.async_get_device_status",
             AsyncMock(
@@ -212,6 +212,15 @@ async def test_setup_and_unload_entry(hass) -> None:
             item["url"] == f"{CARD_URL_PATH}?v={CARD_VERSION}"
             for item in resources.async_items()
         )
+        refresh_button_id = er.async_get(hass).async_get_entity_id(
+            "button", DOMAIN, f"{DEVICE_ID}_refresh_now"
+        )
+        assert refresh_button_id is not None
+        todo_mock.assert_awaited_once_with(DEVICE_ID)
+        await hass.services.async_call(
+            "button", "press", {"entity_id": refresh_button_id}, blocking=True
+        )
+        assert todo_mock.await_count == 2
 
     registry = er.async_get(hass)
     todo_entity_id = registry.async_get_entity_id(
@@ -255,3 +264,6 @@ async def test_setup_and_unload_entry(hass) -> None:
     assert charging_state is not None
     assert todo_state.state == STATE_UNAVAILABLE
     assert charging_state.state == STATE_UNAVAILABLE
+    refresh_button_state = hass.states.get(refresh_button_id)
+    assert refresh_button_state is not None
+    assert refresh_button_state.state == STATE_UNAVAILABLE

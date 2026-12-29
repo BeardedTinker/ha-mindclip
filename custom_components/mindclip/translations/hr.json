@@ -161,6 +161,11 @@
     }
   },
   "entity": {
+    "button": {
+      "refresh_now": {
+        "name": "Osvježi odmah"
+      }
+    },
     "sensor": {
       "battery": {
         "name": "Baterija"

@@ -17,7 +17,13 @@ from .coordinator import MindClipCoordinator
 from .frontend import async_register_frontend
 from .services import async_setup_services
 
-PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR, Platform.TODO, Platform.EVENT)
+PLATFORMS = (
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.TODO,
+    Platform.EVENT,
+    Platform.BUTTON,
+)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 _LOGGER = logging.getLogger(__name__)
