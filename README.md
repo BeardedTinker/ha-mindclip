@@ -20,11 +20,14 @@ Each configured physical MindClip creates these entities:
 - Pending To-Dos as a native Home Assistant To-do list
 - A Home Assistant event entity that emits `created` for each newly discovered To-Do
 - Last successful poll timestamp, retained when a later refresh fails
+- **Refresh now** button to request a poll without waiting for the next scheduled update
 - Optional synchronization of reminder To-Dos to a writable Home Assistant Calendar
 - Response-only actions for recording details, full transcripts, and complete AI summaries
 - A bundled dashboard card with recent recordings and private content loaded only on demand
 
 The integration polls every 30 minutes. To-Dos are the primary data source. Device status, recording, and summary failures degrade only their related entities when possible. Authentication failures start Home Assistant's reauthentication flow. The latest summary is requested again only when the newest successfully transcribed recording changes. HTTP rate limits can extend the next polling interval according to SwitchBot's bounded `Retry-After` value.
+
+The **Refresh now** button uses the same polling routine. Rapid requests can be grouped, and manual requests during a SwitchBot rate-limit backoff are skipped.
 
 The event entity exposes the new To-Do's hashed ID, title, creation time and optional reminder time. It does not execute services or interpret To-Do titles as commands. Automations can use the event entity as an explicit, user-controlled trigger.
 

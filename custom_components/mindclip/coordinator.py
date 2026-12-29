@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from time import monotonic
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -95,6 +96,7 @@ class MindClipCoordinator(DataUpdateCoordinator[MindClipData]):
         self.device_id = device_id
         self.todo_store = todo_store or MindClipTodoStore(hass, config_entry.entry_id)
         self._cached_summary: RecordingSummary | None = None
+        self._manual_refresh_not_before = 0.0
 
     async def async_initialize(self) -> None:
         """Load persistent state before the first refresh."""
@@ -108,6 +110,23 @@ class MindClipCoordinator(DataUpdateCoordinator[MindClipData]):
                 replace(self.data, pending_todos=pending, new_todos=())
             )
 
+    async def _async_refresh(
+        self,
+        log_failures: bool = True,
+        raise_on_auth_failed: bool = False,
+        scheduled: bool = False,
+        raise_on_entry_error: bool = False,
+    ) -> None:
+        """Check backoff when a queued manual refresh is about to run."""
+        if not scheduled and monotonic() < self._manual_refresh_not_before:
+            return
+        await super()._async_refresh(
+            log_failures=log_failures,
+            raise_on_auth_failed=raise_on_auth_failed,
+            scheduled=scheduled,
+            raise_on_entry_error=raise_on_entry_error,
+        )
+
     async def _async_update_data(self) -> MindClipData:
         """Fetch primary To-Dos and independently degradable optional data."""
         next_update_interval = UPDATE_INTERVAL
@@ -116,7 +135,7 @@ class MindClipCoordinator(DataUpdateCoordinator[MindClipData]):
         except MindClipAuthError as err:
             raise ConfigEntryAuthFailed("SwitchBot authentication failed") from err
         except MindClipRateLimitError as err:
-            self._defer_after_rate_limit(err)
+            self.update_interval = self._rate_limit_interval(err)
             raise UpdateFailed(
                 "SwitchBot rate-limited the MindClip update",
                 retry_after=err.retry_after,
@@ -149,7 +168,7 @@ class MindClipCoordinator(DataUpdateCoordinator[MindClipData]):
         except MindClipAuthError as err:
             raise ConfigEntryAuthFailed("SwitchBot authentication failed") from err
         except MindClipRateLimitError as err:
-            next_update_interval = _rate_limit_interval(err)
+            next_update_interval = self._rate_limit_interval(err)
         except MindClipApiError:
             pass
 
@@ -197,14 +216,16 @@ class MindClipCoordinator(DataUpdateCoordinator[MindClipData]):
                     ) from err
                 except MindClipRateLimitError as err:
                     next_update_interval = max(
-                        next_update_interval, _rate_limit_interval(err)
+                        next_update_interval, self._rate_limit_interval(err)
                     )
                 except MindClipApiError:
                     pass
         except MindClipAuthError as err:
             raise ConfigEntryAuthFailed("SwitchBot authentication failed") from err
         except MindClipRateLimitError as err:
-            next_update_interval = max(next_update_interval, _rate_limit_interval(err))
+            next_update_interval = max(
+                next_update_interval, self._rate_limit_interval(err)
+            )
         except MindClipApiError as err:
             _LOGGER.warning(
                 "MindClip recordings endpoint degraded: %s: %s",
@@ -235,16 +256,17 @@ class MindClipCoordinator(DataUpdateCoordinator[MindClipData]):
             new_todos=new_todos,
         )
 
-    def _defer_after_rate_limit(self, error: MindClipRateLimitError) -> None:
-        """Delay the next coordinator refresh when SwitchBot requests it."""
-        self.update_interval = _rate_limit_interval(error)
-
-
-def _rate_limit_interval(error: MindClipRateLimitError) -> timedelta:
-    """Return a refresh interval that honors a bounded Retry-After value."""
-    if error.retry_after is None:
-        return UPDATE_INTERVAL
-    return max(UPDATE_INTERVAL, timedelta(seconds=error.retry_after))
+    def _rate_limit_interval(self, error: MindClipRateLimitError) -> timedelta:
+        """Track the manual backoff and return the scheduled polling interval."""
+        delay = (
+            error.retry_after
+            if error.retry_after is not None
+            else (UPDATE_INTERVAL.total_seconds())
+        )
+        self._manual_refresh_not_before = max(
+            self._manual_refresh_not_before, monotonic() + delay
+        )
+        return max(UPDATE_INTERVAL, timedelta(seconds=delay))
 
 
 def _timestamp_to_datetime(timestamp: int) -> datetime:

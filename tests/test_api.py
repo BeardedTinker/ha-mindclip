@@ -183,6 +183,49 @@ async def test_device_discovery_filters_mindclips() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("battery_fields", "expected_battery"),
+    [
+        ({}, None),
+        ({"battery": None}, None),
+        ({"battery": "50"}, None),
+        ({"battery": 50.0}, None),
+        ({"battery": True}, None),
+        ({"battery": -1}, None),
+        ({"battery": 101}, None),
+        ({"battery": 0}, 0),
+        ({"battery": 100}, 100),
+    ],
+)
+async def test_device_status_preserves_flags_with_optional_battery(
+    battery_fields: dict[str, object], expected_battery: int | None
+) -> None:
+    """Missing or invalid battery telemetry does not invalidate device status."""
+    session = FakeSession(
+        _success(
+            {
+                "deviceId": DEVICE_ID,
+                "deviceType": "AI MindClip",
+                "chargingStatus": 1,
+                "recordingStatus": 0,
+                "uploadStatus": 1,
+                "hasUntransferredFiles": True,
+                **battery_fields,
+            }
+        )
+    )
+    client = MindClipApi(session, "token", "secret")  # type: ignore[arg-type]
+
+    status = await client.async_get_device_status(DEVICE_ID)
+
+    assert status.battery == expected_battery
+    assert status.charging is True
+    assert status.recording is False
+    assert status.uploading is True
+    assert status.has_untransferred_files is True
+
+
+@pytest.mark.asyncio
 async def test_deterministic_request_signing() -> None:
     """Every request contains a deterministic valid signature."""
     session = FakeSession(

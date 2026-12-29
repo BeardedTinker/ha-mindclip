@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.mindclip.api import (
@@ -172,13 +173,24 @@ async def test_summary_uses_latest_transcribed_recording(hass) -> None:
     api.async_get_summary.assert_awaited_once_with("recording-ready")
 
 
-async def test_optional_rate_limit_defers_next_refresh(hass) -> None:
-    """A bounded Retry-After value delays the next coordinator refresh."""
+@pytest.mark.parametrize("primary_endpoint", [False, True])
+async def test_rate_limit_defers_manual_refresh(
+    hass, monkeypatch, primary_endpoint
+) -> None:
+    """A manual refresh honors Retry-After from primary and optional endpoints."""
     api = MagicMock()
     api.async_get_open_todo_count = AsyncMock(
         return_value=OpenTodoCount(count=0, truncated=False)
     )
-    api.async_get_device_status = AsyncMock(side_effect=MindClipRateLimitError(7200))
+    api.async_get_device_status = AsyncMock(
+        return_value=DeviceStatus(
+            battery=75,
+            charging=False,
+            recording=False,
+            uploading=False,
+            has_untransferred_files=False,
+        )
+    )
     api.async_get_recordings = AsyncMock(
         return_value=RecordingCollection(
             total=0,
@@ -188,11 +200,33 @@ async def test_optional_rate_limit_defers_next_refresh(hass) -> None:
         )
     )
     coordinator = MindClipCoordinator(hass, _entry(), api, DEVICE_ID)
+    limited_endpoint = (
+        api.async_get_open_todo_count
+        if primary_endpoint
+        else api.async_get_device_status
+    )
+    limited_endpoint.side_effect = MindClipRateLimitError(7200)
+    now = 100.0
+    monkeypatch.setattr("custom_components.mindclip.coordinator.monotonic", lambda: now)
 
-    data = await coordinator._async_update_data()
+    if primary_endpoint:
+        with pytest.raises(UpdateFailed):
+            await coordinator._async_update_data()
+    else:
+        data = await coordinator._async_update_data()
+        assert data.device_status_healthy is False
 
-    assert data.device_status_healthy is False
     assert coordinator.update_interval == timedelta(hours=2)
+    limited_endpoint.side_effect = None
+
+    now += 7199
+    await coordinator.async_request_refresh()
+    api.async_get_open_todo_count.assert_awaited_once_with(DEVICE_ID)
+
+    now += 1
+    await coordinator.async_refresh()
+    assert api.async_get_open_todo_count.await_count == 2
+    assert coordinator.data.device_status_healthy
 
 
 async def test_refresh_identifies_only_newly_discovered_todos(hass) -> None:
