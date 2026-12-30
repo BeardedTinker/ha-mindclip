@@ -4,7 +4,7 @@
 
 MindClip is an unofficial alpha-quality Home Assistant custom integration for ingesting selected data from a SwitchBot AI MindClip through SwitchBot OpenAPI v1.1.
 
-Version 0.8.0 is intended for early testing. It is not production-ready, is not listed in the default Home Assistant Marketplace catalog, and may need adjustment if SwitchBot changes the new MindClip endpoints.
+Version 0.8.1 is intended for early testing. It is not production-ready, is not listed in the default Home Assistant Marketplace catalog, and may need adjustment if SwitchBot changes the new MindClip endpoints.
 
 ## Features
 
@@ -64,7 +64,7 @@ enable_transcript: false
 
 The card fetches one bounded list when it loads or when its refresh button is pressed. Summary and transcript content is fetched only after the corresponding button is pressed, kept only in that browser card instance, and cleared when the card is removed. The UI escapes all returned content and never interprets a JSON-encoded transcript as executable markup.
 
-For dashboards whose resources are managed in YAML, add `/mindclip/mindclip-card.js?v=0.8.0` as a JavaScript module manually.
+For dashboards whose resources are managed in YAML, add `/mindclip/mindclip-card.js?v=0.8.1` as a JavaScript module manually.
 
 ## Installation
 
