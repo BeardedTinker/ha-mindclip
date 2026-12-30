@@ -12,7 +12,7 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-CARD_VERSION = "0.8.1"
+CARD_VERSION = "0.8.2"
 CARD_URL_PATH = "/mindclip/mindclip-card.js"
 _REGISTERED = f"{DOMAIN}_frontend_registered"
 

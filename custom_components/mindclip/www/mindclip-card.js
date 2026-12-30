@@ -1,7 +1,7 @@
 // Bundled MindClip card. Private recording content is fetched only after an
 // explicit click and is kept only in this card instance's browser memory.
 
-const CARD_VERSION = "0.8.1";
+const CARD_VERSION = "0.8.2";
 
 const I18N = {
   en: {
